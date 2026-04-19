@@ -187,6 +187,52 @@ def main() -> None:
     # ── Chat History ───────────────────────────────────────────────────────
     render_chat_history()
 
+    # ── Core AI Generation Block ───────────────────────────────────────────
+    if (
+        st.session_state.ui_state == "thinking"
+        and st.session_state.chat_history
+        and st.session_state.chat_history[-1]["role"] == "user"
+    ):
+        user_q = st.session_state.chat_history[-1]["content"]
+
+        try:
+            start_time = time.perf_counter()
+            
+            # UX Delay: Ensure the "Thinking" animation is visible
+            time.sleep(1.5)
+            
+            with st.chat_message("assistant"):
+                # Stream the response token by token
+                full_answer = st.write_stream(rag_pipeline.stream_query(rag_chain, user_q))
+            elapsed_ms = (time.perf_counter() - start_time) * 1000
+
+            # Persist to history and MongoDB
+            st.session_state.chat_history.append({"role": "assistant", "content": full_answer})
+            mongo.save_message(st.session_state.session_id, "assistant", full_answer)
+            mongo.log_query_stat(
+                session_id=st.session_state.session_id,
+                question=user_q,
+                answer_length=len(full_answer),
+                duration_ms=elapsed_ms,
+                is_audio=st.session_state.is_audio_query,
+            )
+
+            st.session_state.ui_state = "speaking"
+
+            # Queue audio if it was a voice query
+            if st.session_state.is_audio_query:
+                st.session_state.play_audio = full_answer
+
+        except Exception as e:
+            logger.error(f"Generation error: {e}")
+            st.error(
+                "⚠️ An error occurred while searching the knowledge base. Please try again.",
+                icon="⚠️",
+            )
+            st.session_state.ui_state = "idle"
+
+        st.rerun()
+
     # ── Autoplay audio (voice response) ────────────────────────────────────
     if st.session_state.play_audio:
         html = generate_autoplay_audio_html(st.session_state.play_audio)
@@ -236,52 +282,6 @@ def main() -> None:
         mongo.save_message(st.session_state.session_id, "user", user_query)
         st.session_state.is_audio_query = is_audio
         st.session_state.ui_state = "thinking"
-        st.rerun()
-
-    # ── Core AI Generation Block ───────────────────────────────────────────
-    if (
-        st.session_state.ui_state == "thinking"
-        and st.session_state.chat_history
-        and st.session_state.chat_history[-1]["role"] == "user"
-    ):
-        user_q = st.session_state.chat_history[-1]["content"]
-
-        try:
-            start_time = time.perf_counter()
-            
-            # UX Delay: Ensure the "Thinking" animation is visible
-            time.sleep(1.5)
-            
-            with st.chat_message("assistant"):
-                # Stream the response token by token
-                full_answer = st.write_stream(rag_pipeline.stream_query(rag_chain, user_q))
-            elapsed_ms = (time.perf_counter() - start_time) * 1000
-
-            # Persist to history and MongoDB
-            st.session_state.chat_history.append({"role": "assistant", "content": full_answer})
-            mongo.save_message(st.session_state.session_id, "assistant", full_answer)
-            mongo.log_query_stat(
-                session_id=st.session_state.session_id,
-                question=user_q,
-                answer_length=len(full_answer),
-                duration_ms=elapsed_ms,
-                is_audio=st.session_state.is_audio_query,
-            )
-
-            st.session_state.ui_state = "speaking"
-
-            # Queue audio if it was a voice query
-            if st.session_state.is_audio_query:
-                st.session_state.play_audio = full_answer
-
-        except Exception as e:
-            logger.error(f"Generation error: {e}")
-            st.error(
-                "⚠️ An error occurred while searching the knowledge base. Please try again.",
-                icon="⚠️",
-            )
-            st.session_state.ui_state = "idle"
-
         st.rerun()
 
     # ── Footer ─────────────────────────────────────────────────────────────
