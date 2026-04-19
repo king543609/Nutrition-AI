@@ -20,9 +20,14 @@ class Settings:
         self.GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
         self.MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/Nyaya-Mitra")
         
-        # Dynamically load model from .env (fallback to gemini-1.5-flash)
+        # Dynamically load model from .env (fallback to gemini-3-flash-preview)
         self.EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-        self.LLM_MODEL = os.getenv("LLM_MODEL", "gemini-1.5-flash")
+        self.LLM_MODEL   = os.getenv("LLM_MODEL",   "gemini-3-flash-preview")
+        self.AUDIO_MODEL = os.getenv("AUDIO_MODEL", "gemini-2.5-flash-preview-tts")
+        
+        # Native Audio Configuration
+        self.AUDIO_VOICE = os.getenv("AUDIO_VOICE", "Puck")  # Deep assertive male voice
+        self.NATIVE_AUDIO_ENABLED = True  # Always use Gemini native TTS
         
         self.DATA_DIR = "data"
         self.INDEX_DIR = "faiss_index"

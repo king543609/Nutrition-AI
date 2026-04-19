@@ -18,6 +18,7 @@ CANDIDATES = [
     "gemini-2.5-flash-lite",
     "gemini-pro-latest",
     "gemini-flash-latest",
+    "gemini-3-flash",
 ]
 
 from langchain_google_genai import ChatGoogleGenerativeAI

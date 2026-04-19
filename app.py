@@ -197,16 +197,21 @@ def main() -> None:
 
         try:
             start_time = time.perf_counter()
-            
-            # UX Delay: Ensure the "Thinking" animation is visible
-            time.sleep(1.5)
-            
-            with st.chat_message("assistant"):
-                # Stream the response token by token
-                full_answer = st.write_stream(rag_pipeline.stream_query(rag_chain, user_q))
+
+            # User-facing status — shown during retries & backoff waits
+            with st.status(
+                "⚖️ Nyaya-Mitra is currently in a high-stakes consultation. Please hold for a moment...",
+                expanded=False,
+            ):
+                time.sleep(1.2)  # Let the Thinking animation show
+                with st.chat_message("assistant"):
+                    full_answer = st.write_stream(
+                        rag_pipeline.stream_query(rag_chain, user_q)
+                    )
+
             elapsed_ms = (time.perf_counter() - start_time) * 1000
 
-            # Persist to history and MongoDB
+            # Persist text to history and MongoDB — only after confirmed success
             st.session_state.chat_history.append({"role": "assistant", "content": full_answer})
             mongo.save_message(st.session_state.session_id, "assistant", full_answer)
             mongo.log_query_stat(
@@ -219,22 +224,28 @@ def main() -> None:
 
             st.session_state.ui_state = "speaking"
 
-            # Queue audio if it was a voice query
+            # ── Native Audio: Generate Gemini voice response for mic queries ──
             if st.session_state.is_audio_query:
-                st.session_state.play_audio = full_answer
+                with st.spinner("🎙️ Generating native voice response…"):
+                    audio_bytes_response = rag_pipeline.generate_audio_response(user_q)
+                # Store raw bytes (not text) for the audio player
+                st.session_state.play_audio = audio_bytes_response
 
         except Exception as e:
             logger.error(f"Generation error: {e}")
-            st.error(
-                "⚠️ An error occurred while searching the knowledge base. Please try again.",
-                icon="⚠️",
+            st.warning(
+                "⚖️ Nyaya-Mitra is momentarily in a high-stakes consultation. "
+                "Your query has been preserved — please try again in a moment.",
+                icon="⚖️",
             )
+            # Chat history is NOT appended on failure so client doesn't repeat themselves
             st.session_state.ui_state = "idle"
 
         st.rerun()
 
-    # ── Autoplay audio (voice response) ────────────────────────────────────
+    # ── Autoplay Native Audio (raw bytes from Gemini) ──────────────────────
     if st.session_state.play_audio:
+        # play_audio now holds raw WAV bytes from Gemini's native audio output
         html = generate_autoplay_audio_html(st.session_state.play_audio)
         if html:
             st.markdown(html, unsafe_allow_html=True)
@@ -267,8 +278,10 @@ def main() -> None:
     if query_text:
         user_query = query_text.strip()
     elif audio_bytes:
-        with st.spinner("🎙️ Converting voice to text…"):
+        with st.spinner("🎙️ Transcribing for legal context lookup…"):
             transcribed = audio_to_text(audio_bytes)
+            # Also stash raw bytes for Gemini Native Audio generation later
+            st.session_state["raw_audio_bytes"] = audio_bytes
         if transcribed and not transcribed.startswith("[Audio Error"):
             user_query = transcribed
             is_audio = True
@@ -278,7 +291,6 @@ def main() -> None:
     # ── Handle new user query ──────────────────────────────────────────────
     if user_query:
         st.session_state.chat_history.append({"role": "user", "content": user_query})
-        # Persist user message to MongoDB
         mongo.save_message(st.session_state.session_id, "user", user_query)
         st.session_state.is_audio_query = is_audio
         st.session_state.ui_state = "thinking"
