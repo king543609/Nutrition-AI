@@ -1,0 +1,83 @@
+🦉 Project Documentation: Nyaya-Mitra AI
+1. Project Overview
+Nyaya-Mitra (Legal Friend) is an AI-powered legal consultancy application designed to simplify complex Indian laws for the common man. It uses RAG (Retrieval-Augmented Generation) technology to provide accurate answers based on the latest legal frameworks like the BNS (Bharatiya Nyaya Sanhita) and BNSS.
+
+2. Technical Stack
+Frontend: Streamlit (Python-based Web Framework)
+
+AI Model: Google Gemini Pro (LLM)
+
+Orchestration: LangChain (For connecting AI with PDF data)
+
+Vector Database: FAISS (Facebook AI Similarity Search)
+
+Embeddings: Google Generative AI Embeddings
+
+Animations: Lottie JSON (For the interactive Owl character)
+
+3. System Architecture
+The project follows a modular AI architecture consisting of two main phases:
+
+Phase A: Data Ingestion (The Brain Setup)
+Loading: Legal PDFs are loaded into the system.
+
+Splitting: The heavy text is broken down into smaller, manageable chunks.
+
+Embedding: Text chunks are converted into mathematical vectors using AI.
+
+Indexing: These vectors are stored in a FAISS index for lightning-fast retrieval.
+
+Phase B: Retrieval & Generation (The Advisor Logic)
+User Query: The user asks a legal question via the UI.
+
+Search: The system searches the FAISS database for the most relevant sections of the law.
+
+Context Building: The relevant law text is passed to Gemini Pro as "Context."
+
+Response: The AI generates a simplified, advisor-style response.
+
+4. Key Components
+4.1 Interactive UI (The Owl Character)
+To make the legal app less intimidating, an interactive Owl character is used. It has three distinct states:
+
+Idle: The owl breathes and blinks while waiting for a query.
+
+Thinking: Triggered when the AI is searching the database.
+
+Speaking: Triggered when the AI is displaying the final legal advice.
+
+4.2 Legal Knowledge Base
+The system is restricted to answering only from the provided legal documents. This prevents "AI Hallucination" (making up fake laws) and ensures high accuracy.
+
+5. Setup & Installation
+Step 1: Install Dependencies
+Run the following command in your terminal:
+
+Bash
+pip install streamlit streamlit-lottie langchain-google-genai faiss-cpu python-dotenv pypdf
+Step 2: Environment Variables
+Create a .env file in the root directory:
+
+Plaintext
+GOOGLE_API_KEY=YOUR_GEMINI_API_KEY_HERE
+Step 3: Run the Project
+Create Index: Run python ingest.py to process your PDFs.
+
+Start App: Run streamlit run app.py.
+
+6. Project Files Structure
+Plaintext
+Nyaya-Mitra/
+├── assets/             # Contains owl_idle.json, owl_thinking.json, etc.
+├── data/               # Your Legal PDFs
+├── faiss_index/        # The generated Vector Database
+├── .env                # API Keys (Keep secret)
+├── ingest.py           # Script to process PDFs
+├── app.py              # Main Application Code
+└── requirements.txt    # List of libraries
+7. Future Enhancements
+Voice-to-Text: Allow users to speak their legal problems.
+
+Case Analyzer: Allow users to upload their specific court notices for analysis.
+
+Regional Languages: Expand the advisor's capability to local Indian dialects.
