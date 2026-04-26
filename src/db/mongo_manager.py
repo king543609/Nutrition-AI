@@ -1,7 +1,7 @@
 """
 src/db/mongo_manager.py
 ========================
-MongoDB integration for Nyaya-Mitra.
+MongoDB integration for Nutrition-AI.
 
 Collections:
   • sessions     — tracks each unique browser session
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class MongoManager:
-    """Manages all MongoDB interactions for the Nyaya-Mitra application."""
+    """Manages all MongoDB interactions for the Nutrition-AI application."""
 
     def __init__(self) -> None:
         self.client: Optional[MongoClient] = None

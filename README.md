@@ -1,4 +1,4 @@
-# 🦉 Nyaya-Mitra — AI-Powered Legal Advisor
+# 🦉 Nutrition-AI — AI-Powered Legal Advisor
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python"/>
@@ -10,7 +10,7 @@
 
 > **न्याय मित्र** — *Your trusted AI friend for understanding Indian law.*
 
-Nyaya-Mitra is an AI-powered legal advisor that simplifies complex Indian laws (BNS, BNSS, BSA) for common citizens. It uses a Retrieval-Augmented Generation (RAG) pipeline grounded strictly on official legal PDFs to deliver accurate, hallucination-free advice — presented through an engaging animated Owl character.
+Nutrition-AI is an AI-powered legal advisor that simplifies complex Indian laws (BNS, BNSS, BSA) for common citizens. It uses a Retrieval-Augmented Generation (RAG) pipeline grounded strictly on official legal PDFs to deliver accurate, hallucination-free advice — presented through an engaging animated Owl character.
 
 ---
 
@@ -156,9 +156,9 @@ User Query (Text/Voice)
 
 ---
 
-## ⚖️ Disclaimer
+##  Disclaimer
 
-> Nyaya-Mitra provides **general legal information only** and is **not a substitute** for professional legal advice from a qualified advocate. Always consult a licensed legal professional for matters specific to your situation.
+> Nutrition-AI provides **general legal information only** and is **not a substitute** for professional legal advice from a qualified advocate. Always consult a licensed legal professional for matters specific to your situation.
 
 ---
 

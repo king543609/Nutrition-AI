@@ -1,5 +1,5 @@
 """
-Nyaya-Mitra — Main Application Entry Point
+Nutrition-AI — Main Application Entry Point
 ==========================================
 A sophisticated AI Legal Advisor combining:
   • RAG over Indian legal PDFs (BNS, BNSS, BSA, Consumer Protection, Motor Vehicles)
@@ -12,13 +12,14 @@ import time
 import uuid
 import logging
 import streamlit as st
-from audio_recorder_streamlit import audio_recorder
+from streamlit_mic_recorder import mic_recorder
+from src.utils.pdf_generator import create_consultation_report
 
 # ── Page config must be the VERY first Streamlit call ──────────────────────────
 st.set_page_config(
-    page_title="Nyaya-Mitra | AI Legal Advisor",
-    page_icon="🦉",
-    layout="centered",
+    page_title="Nutrition-AI | Health & Vitality",
+    page_icon="🧬",
+    layout="wide",
     initial_sidebar_state="expanded",
 )
 
@@ -62,7 +63,7 @@ def init_session_state() -> None:
 # ══════════════════════════════════════════════════════════════════════════════
 # Cached Resource — RAG Chain (loaded once per session)
 # ══════════════════════════════════════════════════════════════════════════════
-@st.cache_resource(show_spinner="Loading Nyaya-Mitra knowledge base…")
+@st.cache_resource(show_spinner="Loading Nutrition-AI knowledge base…")
 def get_rag_chain():
     if not config.validate_api_key():
         return None
@@ -85,14 +86,14 @@ def render_sidebar() -> None:
             st.rerun()
 
         # ── Library ──────────────────────────────────────────────────────
-        st.markdown('<span class="sidebar-label">Legal Library</span>', unsafe_allow_html=True)
+        st.markdown('<span class="sidebar-label">Health & Vitality</span>', unsafe_allow_html=True)
         st.markdown("""
-            <div class="library-item"><span class="library-dot"></span><span class="library-text">Bharatiya Nyaya Sanhita (BNS)</span></div>
-            <div class="library-item"><span class="library-dot"></span><span class="library-text">Bharatiya Nagarik Suraksha Sanhita</span></div>
-            <div class="library-item"><span class="library-dot"></span><span class="library-text">Bharatiya Sakshya Adhiniyam (BSA)</span></div>
-            <div class="library-item"><span class="library-dot"></span><span class="library-text">Consumer Protection Act</span></div>
-            <div class="library-item"><span class="library-dot"></span><span class="library-text">Motor Vehicles Act</span></div>
-            <div class="library-item"><span class="library-dot"></span><span class="library-text">D.K. Basu Guidelines</span></div>
+            <div class="library-item"><span class="library-dot"></span><span class="library-text">Dietary Guidelines</span></div>
+            <div class="library-item"><span class="library-dot"></span><span class="library-text">Workout Strategies</span></div>
+            <div class="library-item"><span class="library-dot"></span><span class="library-text">Supplement Index</span></div>
+            <div class="library-item"><span class="library-dot"></span><span class="library-text">Recovery Optimization</span></div>
+            <div class="library-item"><span class="library-dot"></span><span class="library-text">Hydration Logs</span></div>
+            <div class="library-item"><span class="library-dot"></span><span class="library-text">Longevity Protocols</span></div>
         """, unsafe_allow_html=True)
 
         st.divider()
@@ -112,13 +113,28 @@ def render_sidebar() -> None:
                 '<span class="status-text">Database Offline</span></div>',
                 unsafe_allow_html=True,
             )
-        st.caption(f"Nyaya-Mitra v{APP_VERSION}")
+        st.caption(f"Nutrition-AI v{APP_VERSION}")
 
         st.divider()
         if st.button("Reload AI Engine", use_container_width=True,
                      help="Clear cache and reload the model", icon="🔄"):
             st.cache_resource.clear()
             st.rerun()
+
+        st.divider()
+        st.markdown('<span class="sidebar-label">Strategy Export</span>', unsafe_allow_html=True)
+        if st.session_state.chat_history:
+            pdf_bytes = create_consultation_report(st.session_state.chat_history, st.session_state.session_id)
+            st.download_button(
+                label="Download Health Protocol",
+                data=pdf_bytes,
+                file_name=f"Nutrition_Protocol_{st.session_state.session_id[:8]}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+                icon="📊"
+            )
+        else:
+            st.info("Start a session your health protocol export.", icon="🌱")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -143,9 +159,9 @@ def main() -> None:
 
     # Dynamic Top Bar & Hero
     status_map = {
-        "idle":     ("Ready for Counsel", "dot-ready"),
-        "thinking": ("Researching Archive...", "dot-thinking"),
-        "speaking": ("Delivering Answer", "dot-speaking")
+        "idle":     ("Ready to Optimize", "dot-ready"),
+        "thinking": ("Analyzing Biometrics...", "dot-thinking"),
+        "speaking": ("Delivering Health Insights", "dot-speaking")
     }
     label, dot = status_map.get(st.session_state.ui_state, status_map["idle"])
     render_top_bar(label, dot)
@@ -198,46 +214,28 @@ def main() -> None:
         try:
             start_time = time.perf_counter()
 
-            # User-facing status — shown during retries & backoff waits
-            with st.status(
-                "⚖️ Nyaya-Mitra is currently in a high-stakes consultation. Please hold for a moment...",
-                expanded=False,
-            ):
-                time.sleep(1.2)  # Let the Thinking animation show
+            # ── Multimodal Generation: Text + Audio in one go ──
+            if st.session_state.is_audio_query:
+                with st.spinner("🎙️ Nutrition-AI is formulating your health protocol…"):
+                    raw_audio = st.session_state.get("raw_audio_bytes")
+                    full_answer, audio_bytes_response = rag_pipeline.generate_multimodal_response(user_q, raw_audio)
+                st.session_state.play_audio = audio_bytes_response
+            else:
                 with st.chat_message("assistant"):
-                    full_answer = st.write_stream(
-                        rag_pipeline.stream_query(rag_chain, user_q)
-                    )
+                    # Seamless streaming: spinner clears once tokens arrive
+                    full_answer = st.write_stream(rag_pipeline.stream_query(None, user_q))
 
             elapsed_ms = (time.perf_counter() - start_time) * 1000
 
-            # Persist text to history and MongoDB — only after confirmed success
+            # Persist text to history and MongoDB
             st.session_state.chat_history.append({"role": "assistant", "content": full_answer})
             mongo.save_message(st.session_state.session_id, "assistant", full_answer)
-            mongo.log_query_stat(
-                session_id=st.session_state.session_id,
-                question=user_q,
-                answer_length=len(full_answer),
-                duration_ms=elapsed_ms,
-                is_audio=st.session_state.is_audio_query,
-            )
-
-            st.session_state.ui_state = "speaking"
-
-            # ── Native Audio: Generate Gemini voice response for mic queries ──
-            if st.session_state.is_audio_query:
-                with st.spinner("🎙️ Generating native voice response…"):
-                    audio_bytes_response = rag_pipeline.generate_audio_response(user_q)
-                # Store raw bytes (not text) for the audio player
-                st.session_state.play_audio = audio_bytes_response
+            st.session_state.ui_state = "speaking" if st.session_state.is_audio_query else "idle"
 
         except Exception as e:
             logger.error(f"Generation error: {e}")
-            st.warning(
-                "⚖️ Nyaya-Mitra is momentarily in a high-stakes consultation. "
-                "Your query has been preserved — please try again in a moment.",
-                icon="⚖️",
-            )
+            st.toast("Sync required...", icon="🧬")
+            st.error(" Session interrupted. Re-establishing link... Please try again.")
             # Chat history is NOT appended on failure so client doesn't repeat themselves
             st.session_state.ui_state = "idle"
 
@@ -260,16 +258,21 @@ def main() -> None:
     # ── Input Row  ─────────────────────────────────────────────────────────
     input_col, mic_col = st.columns([0.90, 0.10])
     with input_col:
-        query_text = st.chat_input("State your query or cite a specific section…")
+        query_text = st.chat_input("State your goal or track your latest meal…")
     with mic_col:
         st.markdown('<div class="audio-recorder-wrapper">', unsafe_allow_html=True)
-        audio_bytes = audio_recorder(
-            text="",
-            recording_color="#CBA72F",
-            neutral_color="#1D3557",
-            icon_size="lg",
+        audio_data = mic_recorder(
+            start_prompt="🎙️",
+            stop_prompt="⏹️",
+            key='recorder',
+            use_container_width=True
         )
         st.markdown("</div>", unsafe_allow_html=True)
+
+    if audio_data:
+        audio_bytes = audio_data['bytes']
+    else:
+        audio_bytes = None
 
     # ── Resolve query source ───────────────────────────────────────────────
     user_query: str | None = None
@@ -278,7 +281,7 @@ def main() -> None:
     if query_text:
         user_query = query_text.strip()
     elif audio_bytes:
-        with st.spinner("🎙️ Transcribing for legal context lookup…"):
+        with st.spinner("🎙️ Transcribing for health context lookup…"):
             transcribed = audio_to_text(audio_bytes)
             # Also stash raw bytes for Gemini Native Audio generation later
             st.session_state["raw_audio_bytes"] = audio_bytes

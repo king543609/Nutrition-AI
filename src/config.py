@@ -18,12 +18,12 @@ class Settings:
         load_dotenv(os.path.join(root_dir, ".env"), override=True)
         
         self.GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-        self.MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/Nyaya-Mitra")
+        self.MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/Nutrition-AI")
         
-        # Dynamically load model from .env (fallback to gemini-3-flash-preview)
+        # Dynamically load model from .env (fallback to gemini-2.5-flash-native-audio-latest)
         self.EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-        self.LLM_MODEL   = os.getenv("LLM_MODEL",   "gemini-3-flash-preview")
-        self.AUDIO_MODEL = os.getenv("AUDIO_MODEL", "gemini-2.5-flash-preview-tts")
+        self.LLM_MODEL   = os.getenv("LLM_MODEL",   "gemini-2.5-flash-native-audio-latest")
+        self.AUDIO_MODEL = os.getenv("AUDIO_MODEL", "gemini-2.5-flash-native-audio-latest")
         
         # Native Audio Configuration
         self.AUDIO_VOICE = os.getenv("AUDIO_VOICE", "Puck")  # Deep assertive male voice
@@ -36,7 +36,7 @@ class Settings:
             "thinking": "assets/think (1).json",
             "speaking": "assets/SPEAK.json"
         }
-        self.APP_TITLE = "Nyaya-Mitra 🦉"
+        self.APP_TITLE = "Nutrition-AI 🦉"
         self.APP_SUBTITLE = "Your Personal Legal Friend (BNS / BNSS Advisor)"
         
     def validate_api_key(self) -> bool:

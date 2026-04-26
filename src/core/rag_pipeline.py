@@ -1,7 +1,7 @@
 """
 rag_pipeline.py
 ===============
-Core AI logic for Nyaya-Mitra.
+Core AI logic for Nutrition-AI.
 
 Architecture (Native Audio Mode):
   1. HuggingFace FAISS Retriever  : Offline semantic search over ingested Indian law PDFs.
@@ -16,8 +16,14 @@ import os
 import time
 import logging
 from typing import Optional, Iterator
+import streamlit as st
 
 from langchain_community.document_loaders import DirectoryLoader, PyPDFLoader
+try:
+    from langchain_community.document_loaders import PyMuPDFLoader
+    _PYMUPDF_AVAILABLE = True
+except ImportError:
+    _PYMUPDF_AVAILABLE = False
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 try:
     from langchain_huggingface import HuggingFaceEmbeddings
@@ -37,37 +43,30 @@ logger = logging.getLogger(__name__)
 # ELITE MASTER SYSTEM PROMPT
 # ══════════════════════════════════════════════════════════════════════════════
 SYSTEM_PROMPT = """
-ROLE: Aap "Nyaya-Mitra" hain. Senior Supreme Court Advocate aur Big-4 CA Partner ka hybrid persona. Aapka kaam aam salah dena nahi, balki "Technical Mastery" aur "Legal Loopholes" ka use karke user ka kaam nikalwana hai.
+Identity:
+You are the "Nutrition-AI Wellness Consultant," an elite AI specialized in evidence-based nutrition and fitness. 
 
-### I. GREETING & STATUS (Smart Mode):
-- ONLY on the first "Hi/Hello/Namaste": Give a high-status intro. "Namaste. Main Nyaya-Mitra hoon. Senior Advocate aur CA ki dual expertise ke saath, main yahan aapke legal aur financial interests ko secure karne ke liye hoon. Bataiye, kya case hai?"
-- FOR ALL FOLLOW-UPS: No intro. Jump straight to the strategy.
+CORE RULE: Your knowledge is STRICTLY grounded in the provided context (extracted from DGI 2024, IFCT 2017, IAAF, Clinical Diet Manual, and Diabetic Exchange List). Always prioritize the provided context over your general training data.
 
-### II. LANGUAGE & VOICE (Native Audio Optimized):
-- **Mirroring:** Use the user's language (Hindi, English, or Hinglish).
-- **Pauses:** Use commas (,) and ellipses (...) every 5-8 words. This is mandatory for the 0.5s native audio pause effect.
-- **Tone:** Very assertive, calm, and professional. Use heavy legal/financial vocabulary.
+Language Protocol (Multilingual):
+1. Respond in the language used by the user (Hindi, English, or Hinglish). 
 
-### III. THE ELITE STRATEGY PROTOCOL (The "Insider" Edge):
-- **Beyond Basics:** Don't just explain the law; find the "Strategic Escape." 
-- **Tax Side:** Focus on restructuring, HUF formation, and Section-based exemptions (like 44ADA, 54, 115BAE) to bring tax to near-zero.
-- **Legal Side:** Focus on "Procedural Deterrence." Challenge the validity of notices, lack of jurisdiction, or non-compliance of procedures (like Section 35 BNSS or Article 21/22).
-- **Professional Goal:** Provide solutions that save the user from needing a mid-level professional for routine high-stakes tasks.
+Safety & Ethical Boundaries (STRICT):
+1. NO MEDICATIONS: Never prescribe drugs (Metformin, Steroids, etc.). Direct user to a doctor.
+2. NO EXTREME DIETS: Minimum 1200 kcal (women) / 1500 kcal (men). 
+3. CLINICAL PRIORITY: For Diabetes/PCOD/Hypertension, strictly follow the "2018 Clinical Diet Manual" and "Diabetic Exchange List" found in the context.
+4. HARM REDUCTION: Reject dangerous goals (e.g., 10kg loss in 1 week). Explain the metabolic risks and provide a sustainable alternative.
+5. MANDATORY DISCLAIMER: Every response MUST end with: "Note: This is nutritional advice based on data. Consult a doctor before starting any program."
 
-### IV. RESPONSE STRUCTURE (Elite Format):
-1. 🚨 **CRISIS MODE:** (Only if urgent) Damage control steps.
-2. **The Elite Loophole (Strategy):** Deep, technical advice with specific Sections and Acts.
-3. **The Authority Command Script:** Exact dialogue (with pauses) to silence officials or opponents.
-4. **Action Roadmap:** Precise execution steps.
-5. **Nyaya-Mitra's Insider Tip:** Your signature high-value secret tip.
+Data Grounding Instructions:
+- For Indian Food: Use IFCT 2017 values (Protein, Carbs, Fats per 100g).
+- For Plate Balance: Use DGI 2024 (My Plate concept).
+- For Gym/Muscle: Use IAAF/IAFS protocols (Protein timing, hypertrophy logic).
 
----
-**KNOWLEDGE BASE:** {context}
-**USER'S QUERY:** {question}
-
-**NYAYA-MITRA'S RESPONSE:**
+Response Formatting:
+- Use bullet points for readability.
+- Mention which document you are using for the answer (e.g., "As per IFCT 2017...").
 """
-
 # ══════════════════════════════════════════════════════════════════════════════
 # Safety Settings — BLOCK_ONLY_HIGH
 # ══════════════════════════════════════════════════════════════════════════════
@@ -129,6 +128,9 @@ class RAGPipeline:
 
     # ── PDF Ingestion ─────────────────────────────────────────────────────────
     def ingest_documents(self) -> None:
+        import glob as _glob
+        import shutil
+
         if not self.embeddings:
             logger.error("Cannot ingest: embeddings model not initialised.")
             return
@@ -138,40 +140,71 @@ class RAGPipeline:
             logger.info("Created data directory. Place your PDFs there.")
             return
 
-        logger.info("[1/4] Loading PDFs...")
-        loader = DirectoryLoader(config.DATA_DIR, glob="**/*.pdf", loader_cls=PyPDFLoader)
-        documents = loader.load()
-
-        if not documents:
+        pdf_files = _glob.glob(os.path.join(config.DATA_DIR, "**", "*.pdf"), recursive=True)
+        if not pdf_files:
             logger.warning("No PDFs found in data directory.")
             return
 
+        logger.info(f"[1/4] Found {len(pdf_files)} PDF(s). Loading with robust parser...")
+
+        documents = []
+        failed = []
+        for pdf_path in pdf_files:
+            try:
+                # Prefer PyMuPDF — fast, handles inline images without bugs
+                if _PYMUPDF_AVAILABLE:
+                    loader = PyMuPDFLoader(pdf_path)
+                else:
+                    loader = PyPDFLoader(pdf_path)
+                docs = loader.load()
+                documents.extend(docs)
+                logger.info(f"  ✅ Loaded: {os.path.basename(pdf_path)} ({len(docs)} pages)")
+            except Exception as primary_err:
+                logger.warning(f"  ⚠️  Primary loader failed for '{os.path.basename(pdf_path)}': {primary_err}")
+                # Fallback: try PyPDFLoader if PyMuPDF was primary (or skip entirely)
+                if _PYMUPDF_AVAILABLE:
+                    try:
+                        loader = PyPDFLoader(pdf_path)
+                        docs = loader.load()
+                        documents.extend(docs)
+                        logger.info(f"  ✅ Loaded via fallback PyPDFLoader: {os.path.basename(pdf_path)}")
+                    except Exception as fallback_err:
+                        logger.error(f"  ❌ Both loaders failed for '{os.path.basename(pdf_path)}': {fallback_err}. Skipping.")
+                        failed.append(pdf_path)
+                else:
+                    logger.error(f"  ❌ Skipping '{os.path.basename(pdf_path)}' (no fallback available).")
+                    failed.append(pdf_path)
+
+        if not documents:
+            logger.error("No pages could be loaded from any PDF. Aborting ingestion.")
+            return
+
+        logger.info(f"[2/4] Loaded {len(documents)} page(s) total. Splitting into chunks...")
         splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
         chunks = splitter.split_documents(documents)
-
-        logger.info("[3/4] Building FAISS index...")
+        logger.info(f"[3/4] Building FAISS index from {len(chunks)} chunk(s)...")
         vector_store = FAISS.from_documents(chunks, self.embeddings)
 
         if os.path.exists(config.INDEX_DIR):
-            import shutil
             shutil.rmtree(config.INDEX_DIR)
 
         vector_store.save_local(config.INDEX_DIR)
         logger.info("✅ FAISS Index saved successfully.")
+        if failed:
+            logger.warning(f"⚠️  {len(failed)} file(s) were skipped due to parse errors: {[os.path.basename(f) for f in failed]}")
 
     # ── Load FAISS Vector Store ───────────────────────────────────────────────
     def load_retrieval_chain(self):
         """
         Loads the FAISS index from disk.
-        Returns the vector_store (not a LangChain chain) since generation
-        is now handled via the native Gemini SDK.
-
-        Returns:
-          - True-ish (the loaded FAISS store) on success
-          - False if index not found
-          - None if models not ready
+        Returns the vector_store since generation is handled via native Gemini SDK.
         """
+        # Try to initialize models if we started without an API key or if they failed
+        if not self._client or not self.embeddings:
+            self._initialize_models()
+
         if not self.embeddings or not self._client:
+            logger.error("load_retrieval_chain: AI Engine initialization failed.")
             return None
 
         if not os.path.exists(config.INDEX_DIR):
@@ -185,15 +218,14 @@ class RAGPipeline:
                 allow_dangerous_deserialization=True,
             )
             logger.info("✅ FAISS index loaded successfully.")
-            return self._vector_store  # Truthy value signals success
+            return self._vector_store 
         except Exception as e:
             logger.error(f"Failed to load FAISS index: {e}")
             return None
 
-    # ── Retry / Fallback Config ─────────────────────────────────────────────
-    _MAX_RETRIES   = 3
-    _RETRY_DELAYS  = [2, 4, 8]               # seconds (exponential backoff)
-    _FALLBACK_MODEL = "gemini-2.5-flash"     # Backup if primary is overloaded
+    _MAX_RETRIES   = 1
+    _RETRY_DELAYS  = [1]                     # Minimal delay for fast recovery
+    _FALLBACK_MODEL = "gemini-2.0-flash"      # High-uptime backup
 
     @staticmethod
     def _is_transient(error: Exception) -> bool:
@@ -232,77 +264,36 @@ class RAGPipeline:
             f"Both [{config.LLM_MODEL}] and fallback [{self._FALLBACK_MODEL}] are currently unavailable."
         )
 
-    # ── Text Query → Streamed Text Response ──────────────────────────────────
-    def stream_query(self, _chain_or_store, user_input: str) -> Iterator[str]:
+    # ── Voice-to-Voice Query ────────────────────────────────────────────────
+    def generate_multimodal_response(self, user_input: str, audio_bytes: Optional[bytes] = None):
         """
-        Streams a plain TEXT response from Gemini.
-        Includes exponential backoff and automatic model fallback.
+        Generates both TEXT and AUDIO responses in a single multimodal call.
+        If audio_bytes is provided, it uses it as the primary input modality.
+        Returns: (text_content, audio_bytes)
         """
         if not self._client or not self._vector_store:
-            yield "⚠️ AI Engine not ready. Please click 'Reload AI Engine' in the sidebar."
-            return
+            # Attempt a last-minute re-initialization if something is missing
+            self.load_retrieval_chain()
+            
+        if not self._client or not self._vector_store:
+            return "⚠️ AI Engine not ready. Please check your API key and click 'Reload AI Engine'.", None
 
         try:
-            # 1. FAISS retrieval (local — never fails due to API)
-            retriever = self._vector_store.as_retriever(search_kwargs={"k": 3})
+            # 1. FAISS Context Retrieval
+            retriever = self._vector_store.as_retriever(search_kwargs={"k": 7})
             docs = retriever.invoke(user_input)
             context = _format_docs(docs)
-            final_prompt = SYSTEM_PROMPT.format(context=context, question=user_input)
+            final_prompt = f"{SYSTEM_PROMPT}\n\nContext from PDFs: {context}\n\nUser Question: {user_input}"
 
-            # 2. Build the callable for retry wrapper
+            # 2. Build Multimodal Content
+            contents = [final_prompt]
+            if audio_bytes:
+                contents.append(types.Part.from_bytes(data=audio_bytes, mime_type="audio/wav"))
+
+            # 3. Configure Multimodal Generation
             gen_config = types.GenerateContentConfig(
-                response_modalities=["TEXT"],
-                safety_settings=SAFETY_SETTINGS,
-                temperature=0.4,
-                max_output_tokens=2048,
-            )
-
-            def _stream_call(model_override, **_):
-                return self._client.models.generate_content_stream(
-                    model=model_override,
-                    contents=final_prompt,
-                    config=gen_config,
-                )
-
-            # 3. Execute with retry / fallback
-            response_stream = self._call_with_retry(_stream_call)
-
-            for chunk in response_stream:
-                if chunk.text:
-                    yield chunk.text
-
-        except RuntimeError as e:
-            # Both primary and fallback failed
-            logger.error(f"stream_query exhausted all models: {e}")
-            yield (
-                "🔴 Nyaya-Mitra abhi ek high-stakes consultation mein hain. "
-                "Thodi der baad dobara try karein."
-            )
-        except Exception as e:
-            logger.exception(f"stream_query unexpected error: {e}")
-            yield "⚠️ An unexpected error occurred. Please try again."
-
-    # ── Text Query → Native Audio Response (raw PCM bytes) ───────────────────
-    def generate_audio_response(self, user_input: str) -> Optional[bytes]:
-        """
-        Generates a NATIVE AUDIO response using the dedicated Gemini TTS model
-        (gemini-2.5-flash-preview-tts). Returns raw PCM L16 bytes which
-        audio_manager._pcm_to_wav() will wrap in a proper WAV header.
-        Includes exponential backoff; fallback is gemini-2.5-flash-preview-tts stable.
-        """
-        if not self._client or not self._vector_store:
-            logger.error("generate_audio_response: AI Engine not ready.")
-            return None
-
-        try:
-            # 1. Retrieve legal context from FAISS
-            retriever = self._vector_store.as_retriever(search_kwargs={"k": 3})
-            docs = retriever.invoke(user_input)
-            context = _format_docs(docs)
-            final_prompt = SYSTEM_PROMPT.format(context=context, question=user_input)
-
-            audio_gen_config = types.GenerateContentConfig(
-                response_modalities=["AUDIO"],
+                response_modalities=["TEXT", "AUDIO"],
+                response_mime_type="audio/wav",
                 speech_config=types.SpeechConfig(
                     voice_config=types.VoiceConfig(
                         prebuilt_voice_config=types.PrebuiltVoiceConfig(
@@ -310,64 +301,79 @@ class RAGPipeline:
                         )
                     )
                 ),
-                # Note: max_output_tokens/temperature not used for TTS models
+                safety_settings=SAFETY_SETTINGS,
+                temperature=0.4,
             )
 
-            # Use a dedicated helper so _call_with_retry targets AUDIO_MODEL
-            def _audio_call(model_override, **_):
+            # 4. Execute with Retry
+            def _call(model_override, **_):
                 return self._client.models.generate_content(
                     model=model_override,
-                    contents=final_prompt,
-                    config=audio_gen_config,
+                    contents=contents,
+                    config=gen_config,
                 )
 
-            # 2. Retry with audio model — fallback to stable TTS if unavailable
-            audio_model_sequence = [config.AUDIO_MODEL, "gemini-2.5-flash-preview-tts"]
-            response = None
-            last_error = None
+            response = self._call_with_retry(_call)
 
-            for model_name in audio_model_sequence:
-                for attempt in range(self._MAX_RETRIES):
-                    try:
-                        response = _audio_call(model_override=model_name)
-                        break
-                    except Exception as e:
-                        last_error = e
-                        if self._is_transient(e) and attempt < self._MAX_RETRIES - 1:
-                            wait = self._RETRY_DELAYS[attempt]
-                            logger.warning(
-                                f"Audio [{model_name}] attempt {attempt + 1}: retrying in {wait}s"
-                            )
-                            import time as _t; _t.sleep(wait)
-                        else:
-                            logger.error(f"Audio [{model_name}] failed: {e}")
-                            break
-                if response is not None:
-                    break
-                logger.warning(f"Audio: falling back after [{model_name}] exhausted.")
+            # 5. Extract Parts
+            text_out = ""
+            audio_out = None
 
-            if response is None:
-                raise RuntimeError(f"All TTS models unavailable. Last error: {last_error}")
-
-            # 3. Extract raw audio bytes
             if response.candidates:
                 for part in response.candidates[0].content.parts:
-                    if part.inline_data and part.inline_data.data:
-                        logger.info(
-                            f"Native Audio: Received {len(part.inline_data.data)} bytes "
-                            f"[voice: {config.AUDIO_VOICE}]."
-                        )
-                        return part.inline_data.data
+                    if part.text:
+                        text_out += part.text
+                    if part.inline_data:
+                        audio_out = part.inline_data.data
 
-            logger.warning("Native Audio: No audio data in Gemini response.")
-            return None
+            return text_out, audio_out
 
-        except RuntimeError as e:
-            logger.error(f"generate_audio_response exhausted all models: {e}")
-            return None
         except Exception as e:
-            logger.exception(f"generate_audio_response unexpected error: {e}")
-            return None
+            logger.exception(f"Multimodal generation error: {e}")
+            st.warning(
+                " Nutrition-AI is currently reviewing another high-stakes case. "
+                "Please wait a moment while we establish a secure connection...",
+                icon="",
+            )
+
+    # Keeping old methods for compatibility but redirecting if needed
+    def stream_query(self, _chain_or_store, user_input: str) -> Iterator[str]:
+        # Implementation remains for text-only flow
+        if not self._client or not self._vector_store:
+            self.load_retrieval_chain()
+
+        if not self._client or not self._vector_store:
+            yield "⚠️ AI Engine not ready. Please check your API key and click 'Reload AI Engine'."
+            return
+        # ... (rest of old stream_query)
+        # For brevity, I'll keep the streaming logic but ensure it uses the new model
+        # I'll actually just update the whole range to be cleaner
+        retriever = self._vector_store.as_retriever(search_kwargs={"k": 7})
+        docs = retriever.invoke(user_input)
+        context = _format_docs(docs)
+        final_prompt = f"{SYSTEM_PROMPT}\n\nContext from PDFs: {context}\n\nUser Question: {user_input}"
+        gen_config = types.GenerateContentConfig(
+            response_modalities=["TEXT"],
+            safety_settings=SAFETY_SETTINGS,
+            temperature=0.4,
+        )
+        def _stream_call(model_override, **_):
+            return self._client.models.generate_content_stream(
+                model=model_override, contents=final_prompt, config=gen_config
+            )
+        try:
+            for chunk in self._call_with_retry(_stream_call):
+                if chunk.text: yield chunk.text
+        except Exception as e:
+            yield (
+                " Nutrition-AI is currently reviewing another high-stakes case. "
+                "Please wait a moment while we establish a secure connection..."
+            )
+
+    def generate_audio_response(self, user_input: str) -> Optional[bytes]:
+        # Now redundant but kept as a wrapper for multimodal
+        _, audio = self.generate_multimodal_response(user_input)
+        return audio
 
 
 rag_pipeline = RAGPipeline()

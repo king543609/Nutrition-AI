@@ -1,7 +1,7 @@
 """
 audio_manager.py
 ================
-Handles all audio I/O for Nyaya-Mitra.
+Handles all audio I/O for Nutrition-AI.
 
 - STT  : Local `speech_recognition` transcribes mic audio to text,
          which is used only for FAISS semantic retrieval.
@@ -76,32 +76,49 @@ def _pcm_to_wav(pcm_bytes: bytes) -> bytes:
 
 
 # ── Native Audio Playback (Gemini PCM → WAV → Autoplay HTML) ─────────────────
-def generate_autoplay_audio_html(audio_bytes: bytes) -> str:
+def generate_autoplay_audio_html(audio_bytes: bytes, is_wav: bool = True) -> str:
     """
-    Accepts raw PCM audio bytes from the Gemini TTS API, wraps them in a
-    WAV header, then encodes as base64 for inline browser autoplay.
-
-    Input : raw PCM L16 bytes  (from Gemini's inline_data.data)
-    Output: HTML <audio autoplay> string, or "" on failure.
+    Accepts audio bytes, encodes as base64 for inline browser autoplay.
+    
+    Args:
+        audio_bytes: raw bytes (PCM or WAV)
+        is_wav: If True, assumes bytes already have WAV header. 
+                If False, wraps PCM bytes in a WAV header.
     """
     if not audio_bytes:
-        logger.warning("Native Audio: Received empty audio bytes — skipping playback.")
         return ""
 
     try:
-        wav_bytes = _pcm_to_wav(audio_bytes)
-        b64 = base64.b64encode(wav_bytes).decode("utf-8")
+        final_bytes = audio_bytes if is_wav else _pcm_to_wav(audio_bytes)
+        b64 = base64.b64encode(final_bytes).decode("utf-8")
         html = f"""
-        <audio autoplay="true" controls
-               style="width:100%; margin-top:8px; border-radius:8px; outline:none;">
+        <div id="audio-chip" style="
+            display: flex; align-items: center; gap: 8px; 
+            padding: 8px 16px; background: rgba(3, 31, 65, 0.08); 
+            border: 1px solid rgba(203, 167, 47, 0.2); 
+            border-radius: 12px; margin-top: 10px;
+            animation: fadeIn 0.4s ease;
+        ">
+            <span style="font-size: 16px;">🔊</span>
+            <span style="font-size: 0.8rem; font-weight: 500; color: #1D3557;">Nutrition-AI is speaking...</span>
+        </div>
+        <audio id="autoplay-audio" autoplay style="display:none;">
             <source src="data:audio/wav;base64,{b64}" type="audio/wav">
-            Your browser does not support audio playback.
         </audio>
+        <script>
+            var aud = document.getElementById('autoplay-audio');
+            var chip = document.getElementById('audio-chip');
+            if(aud) {{
+                aud.onended = function() {{ 
+                    chip.style.opacity = '0';
+                    setTimeout(() => chip.remove(), 500);
+                }};
+            }}
+        </script>
+        <style>
+            @keyframes fadeIn {{ from {{ opacity: 0; transform: translateY(5px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+        </style>
         """
-        logger.info(
-            f"Native Audio: WAV ready — {len(wav_bytes):,} bytes "
-            f"({_PCM_SAMPLE_RATE}Hz mono 16-bit)."
-        )
         return html
     except Exception as e:
         logger.error(f"Native Audio: Failed to encode audio for playback: {e}")

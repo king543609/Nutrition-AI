@@ -5,7 +5,7 @@ from src.core.rag_pipeline import rag_pipeline
 logger = logging.getLogger(__name__)
 
 def main():
-    logger.info("Starting Nyaya-Mitra Data Ingestion Service...")
+    logger.info("Starting Nutrition-AI Data Ingestion Service...")
     
     if not config.validate_api_key():
         logger.error("Ingestion aborted: Invalid or missing GOOGLE_API_KEY in .env")

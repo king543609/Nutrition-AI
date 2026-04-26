@@ -1,5 +1,5 @@
 """
-Nyaya-Mitra — LLM Model Finder
+Nutrition-AI — LLM Model Finder
 Run: python find_working_model.py
 It will test every available model and write which one works to 'working_model.txt'
 """
