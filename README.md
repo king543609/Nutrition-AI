@@ -1,4 +1,4 @@
-# 🦉 Nutrition-AI — AI-Powered Legal Advisor
+# 🧬 Nutrition-AI — AI-Powered Health & Vitality Advisor
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python"/>
@@ -8,9 +8,9 @@
   <img src="https://img.shields.io/badge/LangChain-Orchestration-green?style=flat-square"/>
 </p>
 
-> **न्याय मित्र** — *Your trusted AI friend for understanding Indian law.*
+> **Nutrition-AI** — *Optimize your health with data-driven nutritional insights and professional guidelines.*
 
-Nutrition-AI is an AI-powered legal advisor that simplifies complex Indian laws (BNS, BNSS, BSA) for common citizens. It uses a Retrieval-Augmented Generation (RAG) pipeline grounded strictly on official legal PDFs to deliver accurate, hallucination-free advice — presented through an engaging animated Owl character.
+Nutrition-AI is a sophisticated AI-powered health advisor that simplifies complex nutritional data and clinical guidelines for everyday use. It uses a **Retrieval-Augmented Generation (RAG)** pipeline grounded strictly on official Indian nutritional databases (IFCT 2017), dietary guidelines (DGI 2024), and clinical manuals to deliver accurate, science-backed advice — presented through an engaging animated interface.
 
 ---
 
@@ -18,60 +18,52 @@ Nutrition-AI is an AI-powered legal advisor that simplifies complex Indian laws 
 
 | Feature | Description |
 |:---|:---|
-| 🤖 **RAG Pipeline** | Answers strictly from indexed legal PDFs — zero hallucination |
-| ⚡ **Streaming Responses** | Typewriter-style token streaming via Gemini Pro |
-| 🦉 **Adaptive Lottie Owl** | Idle / Thinking / Speaking states with animated glow effects |
-| 🎙️ **Voice Input (STT)** | Speak your legal question via microphone |
-| 🔊 **Voice Output (TTS)** | AI reads the answer aloud for voice queries |
-| 🎨 **Premium Dark UI** | Legal palette (Blues, Cyans, Golds) with Google Fonts & glassmorphism |
-| 📋 **Sidebar Guide** | Knowledge base info, how-to guide, and one-click clear |
+| 🤖 **RAG Pipeline** | Answers strictly from indexed health & nutrition PDFs — zero hallucination |
+| ⚡ **Streaming Responses** | Real-time token streaming via Gemini 1.5 Pro |
+| 🦉 **Adaptive Lottie Owl** | Interactive character states (Idle / Thinking / Speaking) |
+| 🎙️ **Voice Input (STT)** | State your health goals or dietary queries via microphone |
+| 🔊 **Native Voice Output** | AI delivers responses with high-fidelity native audio synthesis |
+| 🎨 **Premium Dark UI** | Modern aesthetics with glassmorphism, glowing gradients, and Google Fonts |
+| 📋 **Health Export** | One-click generation of professional PDF Health Protocols |
 
 ---
 
-## 📚 Knowledge Base (Legal Documents)
+## 📚 Knowledge Base (Clinical Documents)
 
 | Document | Category |
 |:---|:---|
-| Bharatiya Nyaya Sanhita (BNS) 2023 | Criminal Law |
-| Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023 | Criminal Procedure |
-| Bharatiya Sakshya Adhiniyam (BSA) 2023 | Evidence Law |
-| Consumer Protection Act | Civil Rights |
-| Motor Vehicles Act | Traffic Law |
-| D.K. Basu Guidelines | Arrest Rights |
-| Delhi Traffic Fines | Traffic Fines |
+| Indian Food Composition Tables (IFCT 2017) | Food Analytics |
+| Dietary Guidelines for Indians (DGI 2024) | Nutritional Standards |
+| 2018 Clinical Diet Manual | Medical Nutrition Therapy |
+| IAAF Practical Guide to Nutrition | Sports Nutrition |
+| Weight Loss Guidelines | Lifestyle Management |
 
 ---
 
 ## 🏗️ Project Structure
 
 ```
-nyaya-mitra/
+clgProjectNLP/
 ├── .streamlit/
 │   └── config.toml         # Streamlit theme & server config
-├── assets/                 # Lottie JSON animations
-│   ├── idealstate.json     # Owl Idle animation
-│   ├── think (1).json      # Owl Thinking animation
-│   └── SPEAK.json          # Owl Speaking animation
-├── data/                   # Legal PDF documents
-│   ├── laws/
-│   ├── procedures/
-│   └── traffic/
+├── data/                   # Nutritional & Clinical PDF documents
+│   ├── DGI_2024.pdf
+│   ├── IFCT2017.pdf
+│   └── ...
 ├── faiss_index/            # Generated vector database (gitignored)
 ├── src/
-│   ├── __init__.py
-│   ├── config.py           # Centralised settings
+│   ├── config.py           # Centralised settings & API validation
 │   ├── core/
-│   │   └── rag_pipeline.py # LangChain RAG + streaming
+│   │   └── rag_pipeline.py # LangChain RAG + streaming logic
 │   ├── ui/
-│   │   └── theme.py        # CSS, Lottie rendering, hero banner
+│   │   └── theme.py        # CSS, Lottie rendering, premium UI components
 │   └── utils/
-│       └── audio_manager.py # STT + TTS utilities
+│       ├── audio_manager.py # STT + Gemini Native Audio utilities
+│       └── pdf_generator.py # Consultation report generation (fpdf2)
 ├── app.py                  # Main Streamlit application
 ├── ingest.py               # PDF ingestion & FAISS indexing script
 ├── requirements.txt        # Python dependencies
 ├── .env                    # API keys (gitignored)
-├── .env.example            # Environment variable template
-├── .gitignore
 └── README.md
 ```
 
@@ -82,11 +74,12 @@ nyaya-mitra/
 ### Prerequisites
 - Python **3.10+**
 - A **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/app/apikey)
+- MongoDB (optional, for session persistence)
 
 ### Step 1 — Clone the Repository
 ```bash
-git clone https://github.com/your-username/nyaya-mitra.git
-cd nyaya-mitra
+git clone https://github.com/your-username/Nutrition-AI.git
+cd Nutrition-AI
 ```
 
 ### Step 2 — Install Dependencies
@@ -94,7 +87,7 @@ cd nyaya-mitra
 pip install -r requirements.txt
 ```
 
-### Step 3 — Configure API Key
+### Step 3 — Configure Environment
 ```bash
 # Copy the template
 copy .env.example .env
@@ -107,14 +100,12 @@ GOOGLE_API_KEY=your_actual_api_key_here
 ```bash
 python ingest.py
 ```
-> This creates the `faiss_index/` folder. Run again only when you add or change PDFs.
+> This processes the PDFs in the `data/` folder and creates the `faiss_index/`.
 
 ### Step 5 — Launch the App
 ```bash
 streamlit run app.py
 ```
-
-Open your browser at **http://localhost:8501** 🚀
 
 ---
 
@@ -124,19 +115,19 @@ Open your browser at **http://localhost:8501** 🚀
 User Query (Text/Voice)
         │
         ▼
- Query Embedding (Google)
+  Query Embedding (Google)
         │
         ▼
- FAISS Similarity Search  ←── Legal PDFs
+  FAISS Similarity Search  ←── Nutrition PDFs
         │
         ▼
- Context Retrieved (Top 4 chunks)
+  Context Retrieved (Relevant Chunks)
         │
         ▼
- Gemini Pro (Streaming)
+  Gemini 1.5 Pro (RAG)
         │
         ▼
- Streamed Answer + TTS
+  Streamed Health Insights + Voice
 ```
 
 ---
@@ -149,17 +140,16 @@ User Query (Text/Voice)
 | **Embeddings** | Google Generative AI Embeddings |
 | **Orchestration** | LangChain |
 | **Vector Database** | FAISS |
+| **Database** | MongoDB (Session Persistence) |
 | **Frontend** | Streamlit |
-| **Animations** | Lottie JSON (streamlit-lottie) |
-| **Voice Input** | SpeechRecognition (Google Web API) |
-| **Voice Output** | gTTS (Google Text-to-Speech) |
+| **Voice Processing** | SpeechRecognition & Gemini Native Audio |
 
 ---
 
-##  Disclaimer
+## ⚠️ Disclaimer
 
-> Nutrition-AI provides **general legal information only** and is **not a substitute** for professional legal advice from a qualified advocate. Always consult a licensed legal professional for matters specific to your situation.
+> **Nutrition-AI** provides **general nutritional information only** and is **not a substitute** for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or other qualified health provider with any questions you may have regarding a medical condition.
 
 ---
 
-*Made with ❤️ for making Indian law accessible to every citizen.*
+*Made with ❤️ for a healthier and more informed society.*

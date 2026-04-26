@@ -1,11 +1,11 @@
 """
 Nutrition-AI — Main Application Entry Point
 ==========================================
-A sophisticated AI Legal Advisor combining:
-  • RAG over Indian legal PDFs (BNS, BNSS, BSA, Consumer Protection, Motor Vehicles)
-  • Streaming Gemini Pro responses
+A sophisticated AI Health & Vitality Advisor combining:
+  • RAG over Nutritional & Clinical PDFs (IFCT, DGI, Clinical Diet Manuals)
+  • Streaming Gemini 1.5 Pro responses
   • Adaptive Lottie Owl animations
-  • Voice input (STT) and voice output (TTS)
+  • Voice input (STT) and native voice output (Gemini Audio)
 """
 
 import time
